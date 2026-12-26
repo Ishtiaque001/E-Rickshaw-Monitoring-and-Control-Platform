@@ -6,10 +6,12 @@ import {
   ManyToOne,
   JoinColumn,
   RelationId,
+  Index
 } from 'typeorm';
 import { Application } from '../../application/entities/application.entity.js';
 
 @Entity('documents')
+@Index('IDX_document_application', ['application'])
 export class Document {
   @PrimaryGeneratedColumn()
   id: number;

@@ -6,6 +6,7 @@ import {
   UpdateDateColumn,
   ManyToOne,
   JoinColumn,
+  Index
 } from 'typeorm';
 
 import type { Relation } from 'typeorm';
@@ -15,8 +16,8 @@ export enum RickshawStatus {
   ACTIVE = 'ACTIVE',
   INACTIVE = 'INACTIVE',
 }
-
 @Entity('rickshaws')
+@Index('IDX_rickshaw_owner', ['ownerId'])
 export class Rickshaw {
   @PrimaryGeneratedColumn()
   id: number;

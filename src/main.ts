@@ -7,6 +7,25 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableShutdownHooks();
+  app.enableCors({
+  origin: (
+    process.env.FRONTEND_ORIGINS ?? 'http://localhost:3000'
+  ).split(',').map(origin => origin.trim()),
+
+  methods: [
+    'GET',
+    'POST',
+    'PATCH',
+    'PUT',
+    'DELETE',
+    'OPTIONS',
+  ],
+
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+  ],
+});
 
   const config = new DocumentBuilder()
     .setTitle('E-Rickshaw Monitoring and Control Platform')

@@ -6,6 +6,7 @@ import {
   ManyToOne,
   JoinColumn,
   RelationId,
+  Index
 } from 'typeorm';
 
 import type { Relation } from 'typeorm';
@@ -15,6 +16,10 @@ import { Rickshaw } from '../../rickshaws/rickshaw.entity.js';
 import { User } from '../../users/entities/user.entity.js';
 
 @Entity('applications')
+@Index('IDX_application_status_date', ['status', 'submittedAt'])
+@Index('IDX_application_submitted_at', ['submittedAt'])
+@Index('IDX_application_driver', ['driver'])
+@Index('IDX_application_rickshaw', ['rickshaw'])
 export class Application {
   @PrimaryGeneratedColumn()
   id: number;
