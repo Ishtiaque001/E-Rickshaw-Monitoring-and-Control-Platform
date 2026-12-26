@@ -1,359 +1,359 @@
-#  E-Rickshaw Monitoring and Control Platform
+# Pothchola — পথচলা
+## E-Rickshaw Monitoring and Control Platform
 
-A backend-based E-Rickshaw Monitoring and Control Platform developed using **NestJS, TypeScript, PostgreSQL, and TypeORM**.
+Advanced Web Technologies • American International University-Bangladesh (AIUB)
 
-The platform is designed to support the digital management of electric rickshaws, vehicle owners, registered users, and operational records through a centralized backend system.
+Pothchola is a vehicle registration, licensing and verification platform for Bangladesh's e-rickshaw ecosystem. The project keeps the NestJS backend and Next.js frontend in separate repositories and aims to provide one public website with Bengali and English interfaces.
 
-This project was developed as part of the **Advanced Web Technologies** course at **American International University-Bangladesh (AIUB)**.
+**Project status (27 December 2026):** Shared backend infrastructure verified. Frontend integration, role/workflow changes, new public safety reporting and production deployment are still pending.
 
-## 📌 Project Overview
+Backend repository: [Ishtiaque001/E-Rickshaw-Monitoring-and-Control-Platform](https://github.com/Ishtiaque001/E-Rickshaw-Monitoring-and-Control-Platform)
 
-The E-Rickshaw Monitoring and Control Platform aims to improve the management of electric rickshaws by providing a structured and centralized system.
+## 1. Technology and architecture
 
-Traditional vehicle management often involves manual recordkeeping, making it difficult to maintain accurate owner details, vehicle registration information, and operational status.
+| Component | Technology | Purpose |
+|---|---|---|
+| Frontend | Next.js, TypeScript | Public pages and role-based dashboards (in progress) |
+| Backend | NestJS, TypeScript, Node.js 24 | REST API and application logic |
+| Database | PostgreSQL 16, TypeORM | Persistent relational data |
+| Rate limiting | Redis 7 | Centralized API request counters |
+| Authentication | JWT, bcrypt | Token verification and password hashing |
+| API documentation | Swagger | API contract and manual testing |
+| Runtime | Docker, Docker Compose | Consistent backend, database and Redis environments |
+| Automation | GitHub Actions, Vitest | Build, audit, migration and test checks |
+| Collaboration | Figma, Trello, Notion, GitHub | Design, work tracking, decisions and code |
 
-Our system addresses these challenges through a modular backend architecture, database integration, and RESTful APIs.
+### Local architecture
 
-## 🚀 Core Features
-
-- **Owner Management:** Register, retrieve, update, and manage e-rickshaw owner information.
-- **Rickshaw Management:** Maintain vehicle details, registration numbers, chassis numbers, and operational status.
-- **User Management:** Manage registered system users.
-- **Authentication Module:** Provide a foundation for user authentication and controlled system access.
-- **Audit Logs:** Maintain records of important system activities.
-- **Database Integration:** Store and manage data using PostgreSQL and TypeORM.
-- **RESTful API Architecture:** Enable communication between applications and backend services.
-- **Modular Architecture:** Organize backend functionality into independent NestJS modules.
-
-## 🛠️ Technology Stack
-
-| Technology | Purpose |
-|---|---|
-| NestJS | Backend framework |
-| TypeScript | Programming language |
-| Node.js | JavaScript runtime |
-| PostgreSQL | Relational database |
-| TypeORM | Object-relational mapping |
-| JWT | Token-based authentication |
-| bcrypt | Password hashing |
-| Swagger | API documentation |
-| Postman | API testing |
-| Git & GitHub | Version control and collaboration |
-| VS Code | Development environment |
-
-## 🏗️ Project Architecture
-
-The backend follows the modular architecture provided by NestJS.
-
-Each module organizes related controllers, services, and database entities to improve maintainability and scalability.
-
-### Main Modules
-
-1. **Owners Module** — Handles vehicle owner information.
-2. **Rickshaws Module** — Handles rickshaw registration and management.
-3. **Users Module** — Handles system user records.
-4. **Auth Module** — Handles authentication-related operations.
-5. **Audit Logs Module** — Records system activities.
-
-## 🗄️ Database Design
-
-The system uses PostgreSQL with TypeORM to manage relational data.
-
-### Entity Relationship
-
-- One owner can register multiple rickshaws.
-- Each rickshaw belongs to one owner.
-- Owner and rickshaw records are connected through a relational database association.
-
-## 📂 Project Structure
-
-The main backend modules are organized as follows:
-
-```text
-E-Rickshaw-Monitoring-and-Control-Platform/
-│
-├── src/
-│   │
-│   ├── auth/                         # MEMBER 1
-│   │   ├── dto/
-│   │   │   └── login.dto.ts
-│   │   ├── guards/
-│   │   │   ├── jwt-auth.guard.ts
-│   │   │   └── roles.guard.ts
-│   │   ├── strategies/
-│   │   │   └── jwt.strategy.ts
-│   │   ├── decorators/
-│   │   │   └── roles.decorator.ts
-│   │   ├── auth.controller.ts
-│   │   ├── auth.service.ts
-│   │   └── auth.module.ts
-│   │
-│   ├── users/                        # MEMBER 1
-│   │   ├── dto/
-│   │   │   ├── create-user.dto.ts
-│   │   │   └── update-user.dto.ts
-│   │   ├── entities/
-│   │   │   └── user.entity.ts
-│   │   ├── users.controller.ts
-│   │   ├── users.service.ts
-│   │   └── users.module.ts
-│   │
-│   ├── audit-logs/                   # MEMBER 1
-│   │   ├── dto/
-│   │   │   └── query-audit-log.dto.ts
-│   │   ├── entities/
-│   │   │   └── audit-log.entity.ts
-│   │   ├── audit-logs.controller.ts
-│   │   ├── audit-logs.service.ts
-│   │   └── audit-logs.module.ts
-│   │
-│   ├── owners/                       # MEMBER 2
-│   │   ├── dto/
-│   │   │   ├── create-owner.dto.ts
-│   │   │   └── update-owner.dto.ts
-│   │   ├── entities/
-│   │   │   └── owner.entity.ts
-│   │   ├── owners.controller.ts
-│   │   ├── owners.service.ts
-│   │   └── owners.module.ts
-│   │
-│   ├── rickshaws/                    # MEMBER 2
-│   │   ├── dto/
-│   │   │   ├── create-rickshaw.dto.ts
-│   │   │   └── update-rickshaw.dto.ts
-│   │   ├── entities/
-│   │   │   └── rickshaw.entity.ts
-│   │   ├── rickshaws.controller.ts
-│   │   ├── rickshaws.service.ts
-│   │   └── rickshaws.module.ts
-│   │
-│   ├── drivers/                      # MEMBER 3
-│   │   ├── dto/
-│   │   │   ├── create-driver.dto.ts
-│   │   │   └── update-driver.dto.ts
-│   │   ├── entities/
-│   │   │   └── driver.entity.ts
-│   │   ├── drivers.controller.ts
-│   │   ├── drivers.service.ts
-│   │   └── drivers.module.ts
-│   │
-│   ├── applications/                 # MEMBER 3
-│   │   ├── dto/
-│   │   │   ├── create-application.dto.ts
-│   │   │   └── update-application.dto.ts
-│   │   ├── entities/
-│   │   │   └── application.entity.ts
-│   │   ├── applications.controller.ts
-│   │   ├── applications.service.ts
-│   │   └── applications.module.ts
-│   │
-│   ├── documents/                    # MEMBER 3
-│   │   ├── dto/
-│   │   │   └── upload-document.dto.ts
-│   │   ├── entities/
-│   │   │   └── document.entity.ts
-│   │   ├── documents.controller.ts
-│   │   ├── documents.service.ts
-│   │   └── documents.module.ts
-│   │
-│   ├── licenses/                     # MEMBER 4
-│   │   ├── dto/
-│   │   │   ├── issue-license.dto.ts
-│   │   │   └── update-license.dto.ts
-│   │   ├── entities/
-│   │   │   └── license.entity.ts
-│   │   ├── licenses.controller.ts
-│   │   ├── licenses.service.ts
-│   │   └── licenses.module.ts
-│   │
-│   ├── verification/                 # MEMBER 4
-│   │   ├── dto/
-│   │   │   └── verify-license.dto.ts
-│   │   ├── entities/
-│   │   │   └── verification-log.entity.ts
-│   │   ├── verification.controller.ts
-│   │   ├── verification.service.ts
-│   │   └── verification.module.ts
-│   │
-│   ├── database/                     # SHARED
-│   │   ├── migrations/
-│   │   ├── seeds/
-│   │   └── data-source.ts
-│   │
-│   ├── common/                       # SHARED
-│   │   ├── decorators/
-│   │   ├── filters/
-│   │   ├── guards/
-│   │   └── dto/
-│   │
-│   ├── app.controller.ts
-│   ├── app.service.ts
-│   ├── app.module.ts
-│   └── main.ts
-│
-├── test/
-├── uploads/
-├── .env
-├── .env.example
-├── .gitignore
-├── package.json
-├── package-lock.json
-├── tsconfig.json
-├── nest-cli.json
-└── README.md
+```mermaid
+flowchart LR
+    A["Next.js frontend :3000"] -->|"HTTP + bearer JWT"| B["NestJS API :4000"]
+    B --> C["Redis rate limiter"]
+    B --> D["Authentication and authorization"]
+    D --> E["Module services"]
+    E --> F[("PostgreSQL 16")]
+    E --> G[("Persistent uploads volume")]
+    subgraph Docker["Docker Compose"]
+        B
+        C
+        D
+        E
+        F
+        G
+    end
 ```
 
-## ⚙️ Installation and Setup
+PostgreSQL and Redis are not published to the host by the current Docker Compose configuration. The backend binds to the host loopback address and is accessed locally at http://localhost:4000. For production, the public frontend and reverse proxy will expose only the required HTTPS endpoints; this is not yet deployed.
+
+## 2. Run the backend locally
 
 ### Prerequisites
 
-Ensure the following software is installed:
+- Git and Docker Desktop (Docker Compose included).
+- VS Code or another editor.
+- Node.js 24/npm only if running backend development commands directly on the host, or developing the Next.js frontend.
 
-- Node.js and npm
-- PostgreSQL
-- Git
-- Visual Studio Code (recommended)
+Every teammate can use Docker to run PostgreSQL, Redis and the backend without installing these database services separately. Teammates may also use one agreed development backend if securely configured; localhost is not shared across computers.
 
-### Step 1: Clone the Repository
+### First-time setup
 
 ```bash
 git clone https://github.com/Ishtiaque001/E-Rickshaw-Monitoring-and-Control-Platform.git
-```
-
-### Step 2: Navigate to the Project Directory
-
-```bash
 cd E-Rickshaw-Monitoring-and-Control-Platform
 ```
 
-### Step 3: Install Dependencies
+Create a local environment file only if one does not already exist:
 
 ```bash
-npm install
+test -f .env.docker || cp .env.example .env.docker
 ```
 
-### Step 4: Configure Environment Variables
+In VS Code, open `.env.docker` and replace the placeholder values for `DB_PASSWORD` and `JWT_SECRET` with your own strong random secrets. If needed, generate each using `openssl rand -hex 32`. Keep the other values as provided for local Docker use. Do not overwrite the credentials for an already initialized PostgreSQL volume.
 
-Create a `.env` file in the root directory and configure the PostgreSQL connection.
+The template includes:
 
-Example:
-
-```env
-DB_HOST=localhost
+```dotenv
+PORT=3000
+DB_HOST=postgres
 DB_PORT=5432
 DB_USERNAME=postgres
-DB_PASSWORD=your_database_password
+DB_PASSWORD=replace_with_your_password
 DB_NAME=e_rickshaw_db
+JWT_SECRET=replace_with_your_secret
+REDIS_URL=redis://redis:6379
+FRONTEND_ORIGINS=http://localhost:3000
 ```
 
-Add authentication-related environment variables according to the configuration implemented in the project.
-
-**Important:** Never upload the actual `.env` file or secret credentials to GitHub.
-
-### Step 5: Create the Database
-
-Open pgAdmin or PostgreSQL and create a database named:
-
-```sql
-CREATE DATABASE e_rickshaw_db;
-```
-
-### Step 6: Run the Application
-
-For development:
+Start the databases, build and migrate, then start the API.
 
 ```bash
-npm run start:dev
+docker compose --env-file .env.docker up -d --wait postgres redis
+docker compose --env-file .env.docker build backend
+docker compose --env-file .env.docker run --rm --no-deps backend npm run migration:run
+docker compose --env-file .env.docker up -d --wait backend
+docker compose --env-file .env.docker ps
+curl http://localhost:4000
 ```
 
-For production mode:
+- Backend: http://localhost:4000
+- Swagger API documentation: http://localhost:4000/api
+- Expected root response: `Hello World!`
+- Next.js local origin: http://localhost:3000 (use the frontend repository)
+
+### Update an existing local checkout
+
+Only pull when your working tree is clean or your own changes are safely committed.
 
 ```bash
-npm run start:prod
+git status
+git pull --ff-only origin main
+docker compose --env-file .env.docker build backend
+docker compose --env-file .env.docker up -d --wait postgres redis
+docker compose --env-file .env.docker stop backend
+docker compose --env-file .env.docker run --rm --no-deps backend npm run migration:run
+docker compose --env-file .env.docker up -d --wait backend
 ```
 
-The default development server runs at:
+Back up any important local data before migrations. Do not run `docker compose down -v` unless intentionally deleting the database and uploads. Never commit `.env.docker`, `.env`, actual secrets, personal documents or database backup files.
 
-```text
-http://localhost:3000
+If using a host Node.js environment for development, install the locked packages with `npm ci`, then run `npm run build` and `npm test`. Starting the API outside Docker also requires reachable PostgreSQL and Redis services and correctly configured environment variables; the current Docker networking hostnames are for containers.
+
+## 3. Current database ER diagram
+
+The following is based on the applied initial migration and index migration. It shows the nine current domain tables, with key fields selected for readability. The TypeORM `migrations` history table is infrastructure, not a domain entity.
+
+```mermaid
+erDiagram
+    USERS {
+        uuid id PK
+        string name
+        string email UK
+        string passwordHash
+        enum role
+        boolean isActive
+    }
+    OWNERS {
+        int id PK
+        string name
+        string phone UK
+        string address
+        string identityDocumentReference
+    }
+    RICKSHAWS {
+        int id PK
+        int ownerId FK
+        string registrationNumber UK
+        string chassisNumber UK
+        string model
+        enum status
+    }
+    DRIVERS {
+        int id PK
+        string name
+        string phone
+        date dateOfBirth
+        string address
+    }
+    APPLICATIONS {
+        int id PK
+        int driverId FK
+        int rickshawId FK
+        uuid submittedBy FK
+        uuid reviewedBy FK
+        enum status
+        string rejectionReason
+        timestamp submittedAt
+    }
+    DOCUMENTS {
+        int id PK
+        int applicationId FK
+        string documentType
+        string filePath
+        string mimeType
+    }
+    LICENSES {
+        int id PK
+        int applicationId FK,UK
+        string licenseNumber UK
+        string verificationToken UK
+        date issueDate
+        date expiryDate
+        enum status
+    }
+    VERIFICATION_LOGS {
+        int id PK
+        int licenseId FK
+        uuid verifiedBy FK
+        string result
+        timestamp verifiedAt
+    }
+    AUDIT_LOGS {
+        uuid id PK
+        uuid actorId
+        enum actorRole
+        enum action
+        string targetType
+        string targetId
+        timestamp createdAt
+    }
+    OWNERS ||--o{ RICKSHAWS : owns
+    DRIVERS ||--o{ APPLICATIONS : associated_with
+    RICKSHAWS ||--o{ APPLICATIONS : included_in
+    USERS ||--o{ APPLICATIONS : submits
+    USERS |o--o{ APPLICATIONS : reviews
+    APPLICATIONS ||--o{ DOCUMENTS : contains
+    APPLICATIONS ||--o| LICENSES : receives
+    LICENSES ||--o{ VERIFICATION_LOGS : checked_in
+    USERS |o--o{ VERIFICATION_LOGS : verifies
 ```
 
-## 🔗 REST API Endpoints
+**Notes**
 
-The following are the main resource endpoints used in the project.
+- A licence references exactly one application; the application may have zero or one licence because `licenses.applicationId` is unique.
+- Review and verification user references may be null, including for public verification.
+- `audit_logs.actorId` is an actor snapshot, intentionally not a foreign key. This preserves history without a cascading relationship.
+- Owner and driver records are distinct from login accounts. The current database does not yet link owner/driver accounts to users. Any new role or relationship requires an agreed migration.
+- Sensitive personal information, password hashes and internal document paths must not be exposed by public verification pages.
 
-| HTTP Method | Endpoint | Description |
+### Indexing
+
+PostgreSQL has seven newly added indexes: rickshaw owner; application driver, rickshaw, status/submission date and submission date; document application; verification licence. The audit table already has three explicit indexes. Existing primary and unique constraints provide additional indexes. The local database verification listed 27 indexes in total. Indexes support lookup and filtering; actual scalability must still be evaluated with realistic workloads.
+
+## 4. Control flow
+
+### Authentication and access
+
+```mermaid
+flowchart TD
+    A["Open website"] --> B{"Login or public verification?"}
+    B -->|Login| C["POST /auth/login"]
+    B -->|Public verification| Q["GET /verify/:token"]
+    C --> E{"Rate limit allowed?"}
+    E -->|No| R["429 Too Many Requests"]
+    E -->|Yes| F{"Credentials valid and account active?"}
+    F -->|No| G["401 Unauthorized / validation error"]
+    F -->|Yes| H["Return JWT and user role"]
+    H --> I["Next.js loads permitted dashboard"]
+    I --> J["Protected API request with bearer token"]
+    J --> K{"JWT valid and account active?"}
+    K -->|No| G
+    K -->|Yes| L{"Role and record access allowed?"}
+    L -->|No| M["403 Forbidden"]
+    L -->|Yes| N["Execute module service"]
+    N --> O["Database update or read"]
+    Q --> P["Return limited public licence status"]
+```
+
+The role and record-access decision is the **required final contract**. JWT and role guards exist, but several module controllers need a complete authorization review. Frontend role selection must never grant access by itself.
+
+### Intended application and licensing flow (team agreement required)
+
+```mermaid
+flowchart TD
+    A["Register owner and vehicle"] --> B["Register driver"]
+    B --> C["Create licence application"]
+    C --> D["Upload supporting documents"]
+    D --> E["Admin reviews PENDING application"]
+    E --> F{"Decision"}
+    F -->|Reject| G["REJECTED with reason"]
+    F -->|Approve| H["APPROVED"]
+    H --> I["Issue licence once"]
+    I --> J["Generate public QR link"]
+    J --> K["Scan QR on mobile"]
+    K --> L["Check licence status and expiry"]
+    L --> M["Display permitted verification details"]
+    M --> N["Optional public safety report - planned"]
+```
+
+**Important integration blocker:** the current application approval method sets `APPROVED`, whereas the existing licence issuance method expects `PENDING` and itself changes the status to `APPROVED`. Members 3 and 4 must agree on one workflow before integrating these screens. Recommended target: authorized approval first, followed by one-time issuance, with all document, permission and transaction checks preserved. This is a proposed change, not the current verified behavior.
+
+Public safety reporting is a planned feature, not a completed endpoint. Keep it minimal: QR identifies the vehicle/licence; the citizen submits a safety concern; an authorized reviewer sees the report. Do not publish private contact, identity or document data, and do not represent a project report as an official police complaint.
+
+## 5. API contract for frontend integration
+
+Swagger at `/api` and the current DTOs are the source of truth for fields, types, pagination and response schemas.
+
+| Owner | Existing API routes | Frontend responsibilities |
 |---|---|---|
-| GET | `/owners` | Retrieve all owners |
-| GET | `/owners/:id` | Retrieve a specific owner |
-| POST | `/owners` | Register a new owner |
-| PUT | `/owners/:id` | Update owner information |
-| DELETE | `/owners/:id` | Delete an owner |
-| GET | `/rickshaws` | Retrieve all rickshaws |
-| GET | `/rickshaws/:id` | Retrieve a specific rickshaw |
-| POST | `/rickshaws` | Register a new rickshaw |
-| PUT | `/rickshaws/:id` | Update rickshaw information |
-| DELETE | `/rickshaws/:id` | Delete a rickshaw |
+| Member 1 — Zidan | `POST /auth/login`, `GET /auth/me`, `/users`, `/audit-logs` | Login, logout behavior, authorized dashboard, user/account management and audit views; agree on registration and new role requirements |
+| Member 2 | `/owners`, `/owners/:id/rickshaws`, `/rickshaws` | Owner and vehicle forms, lists, details and permitted updates; validate access rules |
+| Member 3 | `/drivers`, `/applications`, `/applications/:id/approve`, `/applications/:id/reject`, `/applications/:applicationId/documents` | Driver and application pages, document upload and review flow |
+| Member 4 | `/licenses`, `POST /licenses/issue`, `GET /verify/:token` | Licence pages, QR public verification, report form and authorized report review (new) |
 
-Additional endpoints for authentication, users, and audit logs depend on their respective module implementations.
+Current defined roles: ADMIN, OPERATOR, VERIFIER. Public owner registration and a dedicated server-side logout endpoint are not yet implemented. Choose the final session handling and any owner role with an agreed account-to-owner relationship. Do not allow self-registration as ADMIN/OPERATOR/VERIFIER. Use server-side guard enforcement.
 
-## 🧪 API Testing
+For every button or form:
+1. Confirm the corresponding Swagger method and payload.
+2. Validate and display errors (400/401/403/404/409/429 as applicable).
+3. Show loading, empty and success states.
+4. Confirm the persisted data with a follow-up request.
+5. Test the action as each permitted and forbidden role.
+6. Check English and Bengali labels, phone layouts, accessibility and desktop layout.
 
-Postman can be used to test the REST APIs.
+## 6. Engineering decisions (ADRs)
 
-The testing process includes:
+| Decision | Reason | Trade-off / follow-up |
+|---|---|---|
+| Two repositories; one final public domain | Keep backend and frontend ownership clear without an extra deployment repository | Coordinate API changes and deploy compatible commits |
+| Docker Compose for the API, PostgreSQL and Redis | Repeatable dependencies and local setup | Docker Desktop consumes local resources; production hosting still needs operations |
+| PostgreSQL + TypeORM | Relational integrity for users, owners, vehicles, applications and licences | Back up data before schema changes |
+| Version-controlled migrations; synchronize disabled | Reviewable schema evolution, reliable fresh deployments | Every entity change needs a matching reviewed migration |
+| Targeted database indexes | Improve frequent relationship, filtering and verification lookups | Additional write/storage cost; performance measurements still needed |
+| JWT, bcrypt and role guards | Authenticate accounts and protect privileged routes | Consistent endpoint/record authorization and final role model still need testing |
+| Redis-backed rate limiting | Shared request counters across possible API instances | Does not stop all DDoS attacks; add edge protection and trusted proxy configuration at deployment |
+| Docker health checks and GH Actions CI | Detect startup and integration failures automatically | Tests cover foundation and selected security cases, not every business workflow |
+| Environment variables and persistent volumes | Keep secrets out of code and retain database/uploads | Secure backups, secret rotation and restore verification still required |
+| Direct main workflow for this course project | Minimize coordination complexity for four members | Commit small tested changes, pull before editing, never force-push; green CI required before deployment |
+| Bilingual responsive Next.js interface | Accessibility and usability for Bangladeshi users | Validate real Bengali copy, mobile layout and role-specific actions |
 
-1. Starting the backend application.
-2. Connecting the application to PostgreSQL.
-3. Sending HTTP requests through Postman.
-4. Verifying HTTP response codes and returned data.
-5. Checking database changes using pgAdmin.
-6. Testing validation and error-handling scenarios.
+A new feature requiring a schema or API change should update this file, the migration, Swagger/DTOs, the corresponding Figma screen and the Trello card. Record the decision, why it was selected, alternatives rejected, affected modules, and test evidence.
 
-Where Swagger is configured, interactive API documentation can also be used.
+## 7. Verified infrastructure and quality
 
-## 🔐 Security Considerations
+CI run [#2, commit 6a7a213](https://github.com/Ishtiaque001/E-Rickshaw-Monitoring-and-Control-Platform/actions/runs/52020300218) passed after correcting the Docker Compose health-check placement.
 
-The system architecture includes support for:
+- NestJS build and 16 automated unit tests passed.
+- Production npm dependency audit reported zero vulnerabilities at that run.
+- Fresh Docker database migrations passed.
+- Backend, PostgreSQL and Redis startup and health checks passed.
+- Protected endpoint without credentials returned 401.
+- Invalid login requests returned 400 and exceeded requests returned 429.
+- Local CORS verification returned 204 and allowed the configured frontend origin.
 
-- User authentication.
-- Password hashing.
-- Role-based authorization.
-- Input validation.
-- Environment-based configuration.
-- Tracking system activities through audit logs.
+These results do not certify every business workflow, end-user session behavior, file upload security, scalability under load or deployed security. Those remain acceptance tasks.
 
-The enforcement of these security features depends on the corresponding guards, services, and validation rules implemented in the backend.
+## 8. Team plan and tracking
 
-## 🔄 Development Workflow
+| Dates | Deliverable |
+|---|---|
+| Dec 27 | Shared backend foundation and design/engineering documentation |
+| Dec 28–30 | All members: assigned Next.js screens and NestJS API alignment |
+| Dec 31–Jan 1 | Integrated flows, actual button actions, role and language testing |
+| Jan 2 | Full regression, privacy, security, migration and deployment rehearsal |
+| Jan 3 | Production deployment, domain, HTTPS, edge protection and CD |
+| Jan 4 | Bug fixes, demo accounts and presentation rehearsal |
+| Jan 5–6 | Final submission and demonstration |
 
-The project uses Git and GitHub for collaborative development.
+**Trello:** create columns Backlog, Today, In Progress, Review/Testing, Done. One card per screen/API workflow; assign owner, due date, Figma link, API endpoints, acceptance tests and CI commit. Move cards to Done only after successful checks.
 
-- `main` — Stable project branch.
-- `dev` — Shared development and integration branch.
+**Figma:** use the approved Pothchola design, mobile and desktop layouts, English/Bangla labels, and aligned components. Review login, owner/driver dashboards, applications, licence and QR/report pages. Do not use a role-switcher to simulate real authorization.
 
-Team members collaborate on the development branch, and tested changes can be merged into the main branch.
+**Notion:** use one central page for project scope, ER diagram/control flow, the engineering decision table, team assignments, API contract, deployment checklist and progress. Link GitHub commits and Figma/Trello instead of maintaining conflicting versions.
 
-## 🎯 Project Objectives
+## 9. Production deployment acceptance checklist (pending)
 
-- Digitize e-rickshaw ownership and registration records.
-- Improve the accuracy of vehicle information.
-- Maintain structured relationships between owners and vehicles.
-- Support secure and organized system management.
-- Improve operational recordkeeping.
-- Provide a scalable foundation for future transportation management features.
+- [ ] All agreed frontend and backend workflows complete and verified.
+- [ ] Every dashboard route uses real role checks, not a role-switching mock.
+- [ ] QR verification works on a phone and discloses only allowed information.
+- [ ] Any new reporting feature is functional and privacy-reviewed.
+- [ ] Production host and domain selected; HTTPS and reverse proxy configured.
+- [ ] Database/Redis not publicly exposed; production secrets managed securely.
+- [ ] Migrations executed once per release; backups and restore plan tested.
+- [ ] Rate limiting works behind trusted proxy; edge/DDoS protection configured.
+- [ ] Persistent uploads protected and backed up; no real personal test data published.
+- [ ] One public frontend deployment connects to the backend through the intended URL.
+- [ ] CD/release procedure, rollback approach and health checks documented.
+- [ ] Teacher can visit the domain, access safe demo accounts and complete all demo actions.
+- [ ] Final GitHub Actions green; Trello, Figma and Notion aligned.
 
-
-## 📚 References
-
-- [NestJS Documentation](https://docs.nestjs.com/)
-- [TypeORM Documentation](https://typeorm.io/)
-- [PostgreSQL Documentation](https://www.postgresql.org/docs/)
-- [Node.js Documentation](https://nodejs.org/en/docs)
-- [TypeScript Documentation](https://www.typescriptlang.org/docs/)
-
----
-
-**E-Rickshaw Monitoring and Control Platform**
-
-*Building a more organized and efficient foundation for electric transportation management.*
+**Scope decision:** avoid additional features until the required deployment and agreed core flows are stable.
