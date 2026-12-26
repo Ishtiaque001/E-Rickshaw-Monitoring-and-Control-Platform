@@ -1,4 +1,5 @@
-
+import { APP_GUARD } from '@nestjs/core';
+import { RedisRateLimitGuard } from './common/redis-rate-limit.guard.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -52,6 +53,12 @@ import { DocumentModule } from './document/document.module.js';
     LicensesModule
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+  AppService,
+  {
+    provide: APP_GUARD,
+    useClass: RedisRateLimitGuard,
+  },
+],
 })
 export class AppModule {}
