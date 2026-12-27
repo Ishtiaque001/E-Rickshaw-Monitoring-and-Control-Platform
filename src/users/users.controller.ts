@@ -43,7 +43,8 @@ export class UsersController {
 
   @Post()
   @ApiOperation({
-        summary: 'Create an operator or verifier account',    description: 'ADMIN only. Records an audit entry.',
+    summary: 'Create an operator or verifier account',
+    description: 'ADMIN only. Records an audit entry.',
   })
   @ApiResponse({
     status: 201,
@@ -57,10 +58,7 @@ export class UsersController {
     status: 409,
     description: 'Email already exists.',
   })
-  create(
-    @Body() dto: CreateUserDto,
-    @Req() request: AuthenticatedRequest,
-  ) {
+  create(@Body() dto: CreateUserDto, @Req() request: AuthenticatedRequest) {
     return this.usersService.create(dto, request.user);
   }
 
@@ -124,10 +122,9 @@ export class UsersController {
     description: 'User not found.',
   })
   @ApiResponse({
-  status: 403,
-  description: 'Account operation is not permitted.',
-})
-
+    status: 403,
+    description: 'Account operation is not permitted.',
+  })
   deactivate(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() request: AuthenticatedRequest,
@@ -167,8 +164,7 @@ export class UsersController {
   @Patch(':id')
   @ApiOperation({
     summary: 'Update a user account',
-    description:
-      'Updates supplied fields. Records an audit entry.',
+    description: 'Updates name and email. Records an audit entry.',
   })
   @ApiParam({
     name: 'id',
@@ -184,6 +180,10 @@ export class UsersController {
     description: 'Invalid UUID, invalid fields or empty update.',
   })
   @ApiResponse({
+    status: 403,
+    description: 'Account operation is not permitted.',
+  })
+  @ApiResponse({
     status: 404,
     description: 'User not found.',
   })
@@ -191,18 +191,11 @@ export class UsersController {
     status: 409,
     description: 'Email already exists.',
   })
-  @ApiResponse({
-  status: 403,
-  description: 'Account operation is not permitted.',
-})
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateUserDto,
     @Req() request: AuthenticatedRequest,
-    description:'Updates name and email. Records an audit entry.',
   ) {
-
-    
     return this.usersService.update(id, dto, request.user);
   }
 }
