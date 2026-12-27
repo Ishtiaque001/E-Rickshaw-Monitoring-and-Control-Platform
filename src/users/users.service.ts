@@ -139,7 +139,24 @@ export class UsersService {
     );
   }
 
-  async deactivate(id: string, actor: AuditActor): Promise<PublicUser> {
+  async deactivate(
+    id: string,
+    actor: AuditActor,
+  ): Promise<PublicUser> {
+    const user = await this.getUserOrFail(id);
+
+    if (id === actor.id) {
+      throw new ForbiddenException(
+        'You cannot deactivate your own account',
+      );
+    }
+
+    if (user.role === UserRole.ADMIN) {
+      throw new ForbiddenException(
+        'Administrator accounts cannot be deactivated',
+      );
+    }
+
     return this.updateWithAudit(
       id,
       { isActive: false },
