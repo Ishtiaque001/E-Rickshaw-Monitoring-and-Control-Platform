@@ -20,11 +20,16 @@ import { CreateLicenseDto } from './dto/create-license.dto.js';
 import { UpdateLicenseDto } from './dto/update-license.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
+import { UserRole } from '../users/entities/user.entity.js';
+
 // Import your team's JWT and role guards here.
 @ApiTags('Licenses')
 @ApiBearerAuth()
 @Controller('licenses')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN)
 export class LicensesController {
 
   constructor(
@@ -39,6 +44,7 @@ export class LicensesController {
   }
 
   @Get()
+  @Roles(UserRole.ADMIN, UserRole.OPERATOR)
   findAll(
     @Query('page') page = 1,
     @Query('limit') limit = 10,
@@ -50,6 +56,7 @@ export class LicensesController {
   }
 
   @Get(':id')
+  @Roles(UserRole.ADMIN, UserRole.OPERATOR)
   findOne(
     @Param('id', ParseIntPipe) id: number,
   ) {

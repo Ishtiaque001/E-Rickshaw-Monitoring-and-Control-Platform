@@ -25,7 +25,13 @@ import { CreateOwnerDto } from './dto/create-owner.dto.js';
 import { PartialUpdateOwnerDto } from './dto/partial-update-owner.dto.js';
 import { OwnerQueryDto } from './dto/owner-query.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-@UseGuards(JwtAuthGuard)
+
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
+import { UserRole } from '../users/entities/user.entity.js';
+
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.OPERATOR)
 @ApiBearerAuth()
 @ApiTags('Owners')
 @Controller('owners')
