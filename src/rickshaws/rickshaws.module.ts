@@ -6,10 +6,14 @@ import { Rickshaw } from './rickshaw.entity.js';
 import { Owner } from '../owners/owner.entity.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { User } from '../users/entities/user.entity.js';
+import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Rickshaw, Owner,User])],
+  imports: [
+    TypeOrmModule.forFeature([Rickshaw, Owner, User]),
+    AuthModule,
+  ],
   controllers: [RickshawsController],
-  providers: [RickshawsService,JwtAuthGuard],
+  providers: [RickshawsService, JwtAuthGuard],
 })
 export class RickshawsModule {}
