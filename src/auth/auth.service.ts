@@ -60,9 +60,10 @@ export class AuthService {
 
         if (matchPass) {
           const payloads = {
-            sub: user.id,
-            role: user.role,
-          };
+          sub: user.id,
+          role: user.role,
+          sessionVersion: user.sessionVersion,
+        };
 
           const access_token = await this.jwtService.signAsync(payloads, {jwtid: randomUUID(),});
           return {

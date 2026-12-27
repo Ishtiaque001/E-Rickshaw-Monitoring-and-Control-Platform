@@ -10,7 +10,6 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { isUUID } from 'class-validator';
 import { Repository } from 'typeorm';
-
 import type { Request } from 'express';
 
 import { User } from '../../users/entities/user.entity.js';
@@ -62,27 +61,31 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     let userId: string;
+    let sessionVersion: number;
 
     try {
-      const payload =
-        await this.jwtService.verifyAsync<{ sub?: unknown }>(
-          token,
-          {
-            secret: this.configService.getOrThrow<string>(
-              'JWT_SECRET',
-            ),
-            algorithms: ['HS256'],
-          },
-        );
+      const payload = await this.jwtService.verifyAsync<{
+        sub?: unknown;
+        sessionVersion?: unknown;
+      }>(token, {
+        secret:
+          this.configService.getOrThrow<string>('JWT_SECRET'),
+        algorithms: ['HS256'],
+      });
 
       if (
         typeof payload.sub !== 'string' ||
-        !isUUID(payload.sub)
+        !isUUID(payload.sub) ||
+        typeof payload.sessionVersion !== 'number' ||
+        !Number.isSafeInteger(payload.sessionVersion) ||
+        payload.sessionVersion < 0
       ) {
         throw new UnauthorizedException();
       }
 
       userId = payload.sub;
+      sessionVersion = payload.sessionVersion;
+
     } catch {
       throw new UnauthorizedException(
         'Invalid or expired token',
@@ -99,6 +102,12 @@ export class JwtAuthGuard implements CanActivate {
 
     if (!user || !user.isActive) {
       throw new UnauthorizedException('Account unavailable');
+    }
+
+    if (user.sessionVersion !== sessionVersion) {
+      throw new UnauthorizedException(
+        'Session expired. Please log in again.',
+      );
     }
 
     request.user = {

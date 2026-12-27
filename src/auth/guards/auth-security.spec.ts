@@ -69,7 +69,9 @@ describe('JWT authentication', () => {
     email: 'operator@example.com',
     role: UserRole.OPERATOR,
     isActive: true,
+    sessionVersion: 0,
   };
+
 
   const config = {
     getOrThrow: vi.fn().mockReturnValue(secret),
@@ -96,7 +98,11 @@ const makeGuard = (
 };
 
   const token = jwt.sign(
-    { sub: user.id, role: UserRole.ADMIN },
+    {
+      sub: user.id,
+      role: UserRole.ADMIN,
+      sessionVersion: 0,
+    },
     { secret },
   );
 
