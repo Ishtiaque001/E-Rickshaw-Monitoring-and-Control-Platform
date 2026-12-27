@@ -357,3 +357,29 @@ These results do not certify every business workflow, end-user session behavior,
 - [ ] Final GitHub Actions green; Trello, Figma and Notion aligned.
 
 **Scope decision:** avoid additional features until the required deployment and agreed core flows are stable.
+## Local Database Management
+
+The backend uses PostgreSQL 16 inside Docker.
+Local PostgreSQL installations are separate from the Docker database.
+
+To access the Docker database through pgAdmin,
+create a local docker-compose.override.yml file:
+
+```yaml
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5433:5432"
+```
+
+Connect pgAdmin using:
+- Host: 127.0.0.1
+- Port: 5433
+- Database: e_rickshaw_db
+- Username and password: from .env.docker
+
+This configuration is for local development only.
+Production PostgreSQL must remain private.
+
+Use the authenticated user API to create accounts
+and record audit logs.
