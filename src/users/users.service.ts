@@ -174,9 +174,8 @@ export class UsersService {
         const repository = manager.getRepository(User);
 
         const result = await repository.update(id, changes);
-
-        if (result.affected === 0) {
-          throw new NotFoundException('User not found');
+        if (action === AuditAction.USER_DEACTIVATED) {
+        await repository.increment( { id },'sessionVersion',1,);
         }
 
         const user = await repository.findOneBy({ id });
