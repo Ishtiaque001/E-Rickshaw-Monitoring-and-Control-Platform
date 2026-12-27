@@ -6,7 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
-
+import { HealthController } from './health.controller.js';
 import { OwnersModule } from './owners/owners.module.js';
 import { RickshawsModule } from './rickshaws/rickshaws.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -52,8 +52,7 @@ import { DocumentModule } from './document/document.module.js';
     DocumentModule,
     LicensesModule
   ],
-  controllers: [AppController],
-  providers: [
+  controllers: [AppController, HealthController],  providers: [
   AppService,
   {
     provide: APP_GUARD,
