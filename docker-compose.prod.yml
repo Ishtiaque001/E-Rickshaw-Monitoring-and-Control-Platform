@@ -1,0 +1,11 @@
+services:
+  backend:
+    restart: unless-stopped
+    environment:
+      AUTH_COOKIE_SECURE: "true"
+
+  postgres:
+    restart: unless-stopped
+
+  redis:
+    restart: unless-stopped
