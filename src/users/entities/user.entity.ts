@@ -11,6 +11,7 @@ export enum UserRole {
   ADMIN = 'ADMIN',
   OPERATOR = 'OPERATOR',
   VERIFIER = 'VERIFIER',
+  OWNER = 'OWNER',
 }
 
 @Entity('users')

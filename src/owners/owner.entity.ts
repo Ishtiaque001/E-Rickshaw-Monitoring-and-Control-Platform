@@ -1,10 +1,12 @@
-
+import { User } from '../users/entities/user.entity.js';
 import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
   OneToMany,
+  OneToOne,
+  JoinColumn
 } from 'typeorm';
 
 import type { Relation } from 'typeorm';
@@ -32,4 +34,13 @@ export class Owner {
 
   @OneToMany(() => Rickshaw, (rickshaw) => rickshaw.owner)
   rickshaws: Relation<Rickshaw[]>;
+  @Column({ type: 'uuid', nullable: true })
+userId: string | null;
+
+  @OneToOne(() => User, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'userId' })
+  user: Relation<User> | null;
 }
