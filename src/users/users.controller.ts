@@ -43,8 +43,7 @@ export class UsersController {
 
   @Post()
   @ApiOperation({
-    summary: 'Create a user account',
-    description: 'ADMIN only. Records an audit entry.',
+        summary: 'Create an operator or verifier account',    description: 'ADMIN only. Records an audit entry.',
   })
   @ApiResponse({
     status: 201,
@@ -124,6 +123,11 @@ export class UsersController {
     status: 404,
     description: 'User not found.',
   })
+  @ApiResponse({
+  status: 403,
+  description: 'Account operation is not permitted.',
+})
+
   deactivate(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() request: AuthenticatedRequest,
@@ -187,11 +191,18 @@ export class UsersController {
     status: 409,
     description: 'Email already exists.',
   })
+  @ApiResponse({
+  status: 403,
+  description: 'Account operation is not permitted.',
+})
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateUserDto,
     @Req() request: AuthenticatedRequest,
+    description:'Updates name and email. Records an audit entry.',
   ) {
+
+    
     return this.usersService.update(id, dto, request.user);
   }
 }
