@@ -22,8 +22,7 @@ type AuditActor = {
   role: UserRole;
 };
 
-export type PublicUser = Omit<User, 'passwordHash'>;
-
+export type PublicUser = Omit<User,'passwordHash' | 'sessionVersion'>;
 @Injectable()
 export class UsersService {
   constructor(

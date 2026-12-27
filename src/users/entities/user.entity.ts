@@ -36,6 +36,9 @@ export class User {
 
   @Column({ type: 'boolean', default: true })
   isActive: boolean;
+  
+  @Column({ type: 'integer', default: 0 })
+  sessionVersion: number;
 
   @CreateDateColumn()
   createdAt: Date;
