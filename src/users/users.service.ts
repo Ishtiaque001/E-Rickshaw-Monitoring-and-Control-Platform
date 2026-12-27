@@ -32,6 +32,16 @@ export class UsersService {
   ) {}
 
   async create(dto: CreateUserDto, actor: AuditActor): Promise<PublicUser> {
+    if 
+    (
+          dto.role !== UserRole.OPERATOR &&
+          dto.role !== UserRole.VERIFIER
+    ) 
+    {
+      throw new BadRequestException(
+        'Only operator and verifier accounts can be created here',
+      );
+    }
     const name = this.validateName(dto.name);
     const passwordHash = await this.hashPassword(dto.password);
 
