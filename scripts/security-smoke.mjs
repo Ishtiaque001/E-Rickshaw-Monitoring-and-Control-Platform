@@ -311,7 +311,12 @@ const activated = await api(
 );
 
 assert.equal(activated.data.isActive, true);
-
+await api(
+  'GET',
+  '/auth/me',
+  401,
+  operator.token,
+);
 // 18. Logout and token revocation
 
 await api(

@@ -170,4 +170,37 @@ const makeGuard = (
       role: UserRole.OPERATOR,
     });
   });
+  it('rejects tokens from an older session version', async () => {
+  await expect(
+    makeGuard({
+      ...user,
+      sessionVersion: 1,
+    }).canActivate(
+      createContext({
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      }),
+    ),
+  ).rejects.toBeInstanceOf(UnauthorizedException);
+});
+
+it('rejects legacy tokens without a session version', async () => {
+  const legacyToken = jwt.sign(
+    { sub: user.id, role: UserRole.OPERATOR },
+    { secret },
+  );
+
+  await expect(
+    makeGuard(user).canActivate(
+      createContext({
+        headers: {
+          authorization: `Bearer ${legacyToken}`,
+        },
+      }),
+    ),
+  ).rejects.toBeInstanceOf(UnauthorizedException);
+});
+
+
 });
