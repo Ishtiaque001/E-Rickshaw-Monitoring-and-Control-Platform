@@ -108,21 +108,27 @@ export class UsersService {
       changes.email = dto.email.trim().toLowerCase();
     }
 
-    if (dto.role !== undefined) {
-      changes.role = dto.role;
-    }
-
-    if (dto.password !== undefined) {
-      changes.passwordHash = await this.hashPassword(dto.password);
-    }
-
     if (Object.keys(changes).length === 0) {
-      throw new BadRequestException('Provide at least one field to update');
+      throw new BadRequestException(
+        'Provide at least one field to update',
+      );
     }
 
-    return this.updateWithAudit(id, changes, AuditAction.USER_UPDATED, actor);
-  }
+    const user = await this.getUserOrFail(id);
 
+    if (user.role === UserRole.OWNER) {
+      throw new ForbiddenException(
+        'Owner details must be managed through the owner module',
+      );
+    }
+
+    return this.updateWithAudit(
+      id,
+      changes,
+      AuditAction.USER_UPDATED,
+      actor,
+    );
+  }
   async activate(id: string, actor: AuditActor): Promise<PublicUser> {
     return this.updateWithAudit(
       id,
