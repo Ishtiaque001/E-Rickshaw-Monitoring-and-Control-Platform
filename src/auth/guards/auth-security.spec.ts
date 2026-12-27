@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import type { AuthSessionsService } from '../auth-sessions.service.js';
 import { describe, it, expect, vi } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 
@@ -74,13 +75,25 @@ describe('JWT authentication', () => {
     getOrThrow: vi.fn().mockReturnValue(secret),
   } as unknown as ConfigService;
 
-  const makeGuard = (account: object | null) => {
-    const repository = {
-      findOneBy: vi.fn().mockResolvedValue(account),
-    } as unknown as Repository<User>;
+const makeGuard = (
+  account: object | null,
+  revoked = false,
+) => {
+  const repository = {
+    findOneBy: vi.fn().mockResolvedValue(account),
+  } as unknown as Repository<User>;
 
-    return new JwtAuthGuard(jwt, config, repository);
-  };
+  const sessions = {
+    isRevoked: vi.fn().mockResolvedValue(revoked),
+  } as unknown as AuthSessionsService;
+
+  return new JwtAuthGuard(
+    jwt,
+    config,
+    repository,
+    sessions,
+  );
+};
 
   const token = jwt.sign(
     { sub: user.id, role: UserRole.ADMIN },
@@ -104,6 +117,18 @@ describe('JWT authentication', () => {
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
+
+  it('rejects a revoked token', async () => {
+  await expect(
+    makeGuard(user, true).canActivate(
+      createContext({
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      }),
+    ),
+  ).rejects.toBeInstanceOf(UnauthorizedException);
+});
 
   it('rejects deactivated accounts', async () => {
     await expect(

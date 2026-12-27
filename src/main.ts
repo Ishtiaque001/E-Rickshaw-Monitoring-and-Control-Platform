@@ -8,6 +8,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableShutdownHooks();
   app.enableCors({
+  credentials: true,
   origin: (
     process.env.FRONTEND_ORIGINS ?? 'http://localhost:3000'
   ).split(',').map(origin => origin.trim()),
