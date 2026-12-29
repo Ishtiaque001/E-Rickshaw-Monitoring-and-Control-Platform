@@ -1,6 +1,20 @@
-import { Controller,Get,Post,Put,Patch,Param,Delete,Body,Query,ParseIntPipe,UseGuards} from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Patch,
+  Param,
+  Delete,
+  Body,
+  Query,
+  ParseIntPipe,
+  UseGuards,
+  Req,
+  Header,
+} from '@nestjs/common';
 import { DriverService } from './driver.service.js';
-import { CreateDriverDto } from './dtos/create-driver.dto.js';
+import { RegisterDriverDto } from './dtos/register-driver.dto.js';
 import { UpdateDriverDto } from './dtos/update-driver.dto.js';
 import { QueryDriverDto } from './dtos/query-driver.dto.js';
 import {
@@ -12,6 +26,10 @@ import {
 } from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
+import { UserRole } from '../users/entities/user.entity.js';
 
 @ApiTags('Drivers')
 @ApiBearerAuth()
@@ -23,12 +41,13 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
   status: 401,
   description: 'Missing or invalid token, or inactive account.',
 })
-
 @Controller('drivers')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.OPERATOR, UserRole.OWNER)
 export class DriverController {
   constructor(private readonly driverService: DriverService) {}
   @Post()
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
   @ApiOperation({ summary: 'Register a driver' })
   @ApiResponse({
     status: 201,
@@ -38,15 +57,16 @@ export class DriverController {
     status: 409,
     description: 'A driver with the same unique details already exists.',
   })
-  create(@Body() createDriverDto: CreateDriverDto) {
-    return this.driverService.create(createDriverDto);
+  @Header('Cache-Control', 'private, no-store')
+  create(@Body() dto: RegisterDriverDto, @Req() request: AuthenticatedRequest) {
+    return this.driverService.create(dto, request.user);
   }
 
   @Get()
   @ApiOperation({
-  summary: 'List drivers',
-  description: 'Search by name or phone, with pagination.',
-})
+    summary: 'List drivers',
+    description: 'Search by name or phone, with pagination.',
+  })
   @ApiQuery({
     name: 'search',
     required: false,
@@ -71,19 +91,28 @@ export class DriverController {
     status: 200,
     description: 'Returns drivers and pagination metadata.',
   })
-  findAll(@Query() query: QueryDriverDto) {
-    return this.driverService.findAll(query);
+  @Header('Cache-Control', 'private, no-store')
+  findAll(
+    @Query() query: QueryDriverDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.driverService.findAll(query, request.user);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a driver by ID' })
   @ApiResponse({ status: 200, description: 'Driver found.' })
   @ApiResponse({ status: 404, description: 'Driver not found.' })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.driverService.findOne(id);
+  @Header('Cache-Control', 'private, no-store')
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.driverService.findOne(id, request.user);
   }
 
   @Put(':id')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
   @ApiOperation({ summary: 'Update a driver using PUT' })
   @ApiResponse({
     status: 200,
@@ -93,38 +122,42 @@ export class DriverController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateDriverDto: UpdateDriverDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.driverService.update(id, updateDriverDto);
+    return this.driverService.update(id, updateDriverDto, request.user);
   }
   @Patch(':id')
-
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
   @ApiOperation({ summary: 'Partially update a driver using PATCH' })
   @ApiResponse({
     status: 200,
     description: 'Returns a driver update confirmation message.',
   })
   @ApiResponse({ status: 404, description: 'Driver not found.' })
-
   littleupdate(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateDriverDto: UpdateDriverDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.driverService.update(id, updateDriverDto);
+    return this.driverService.update(id, updateDriverDto, request.user);
   }
 
   @Delete(':id')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
   @ApiOperation({ summary: 'Delete a driver' })
   @ApiResponse({
     status: 200,
     description: 'Returns a deletion confirmation message.',
   })
   @ApiResponse({ status: 404, description: 'Driver not found.' })
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.driverService.remove(id);
+  @ApiResponse({
+    status: 409,
+    description: 'Driver is referenced by an application.',
+  })
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.driverService.remove(id, request.user);
   }
 }
-
-
-
-
-

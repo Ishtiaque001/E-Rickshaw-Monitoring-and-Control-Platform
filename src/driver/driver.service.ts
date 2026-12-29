@@ -1,107 +1,147 @@
-import { Injectable,NotFoundException,BadRequestException, ConflictException } from '@nestjs/common';
+﻿import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-
-import { QueryFailedError, Repository,ILike } from 'typeorm';
+import { ILike, QueryFailedError, Repository } from 'typeorm';
+import type { AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
+import { Owner } from '../owners/owner.entity.js';
+import { UserRole } from '../users/entities/user.entity.js';
 import { Driver } from './entities/driver.entites.js';
-import { CreateDriverDto } from './dtos/create-driver.dto.js';
-import { UpdateDriverDto } from './dtos/update-driver.dto.js';
-import { QueryDriverDto } from './dtos/query-driver.dto.js';
+import type { RegisterDriverDto } from './dtos/register-driver.dto.js';
+import type { UpdateDriverDto } from './dtos/update-driver.dto.js';
+import type { QueryDriverDto } from './dtos/query-driver.dto.js';
+
+type DriverActor = Pick<AuthenticatedRequest['user'], 'id' | 'role'>;
 
 @Injectable()
 export class DriverService {
-    constructor(
-        @InjectRepository(Driver) 
-        private readonly driverRepo: Repository<Driver>,){}
+  constructor(
+    @InjectRepository(Driver) private readonly drivers: Repository<Driver>,
+    @InjectRepository(Owner) private readonly owners: Repository<Owner>,
+  ) {}
 
-
-    async create (driver : CreateDriverDto): Promise<Driver> {
-        
-            const date = new Date(driver.dateOfBirth);
-             if (isNaN(date.getTime())) {
-                throw new BadRequestException('Invalid date of birth');
-            }
-            if(date.getTime()>Date.now()){
-                throw new BadRequestException('Date of Birth can be in future');
-            }
-            try{
-            const newDriver = this.driverRepo.create(driver);
-            return await this.driverRepo.save(newDriver);
-        }
-        catch(error){
-            if(error instanceof QueryFailedError){
-                const dbError = error.driverError as {code ?: string};
-            
-            if(dbError.code==='23505' ){
-            throw new ConflictException('Driver already exists');
-        }
+  async create(
+    { ownerId: requestedOwnerId, ...details }: RegisterDriverDto,
+    actor: DriverActor,
+  ) {
+    const scope = await this.ownerScope(actor);
+    if (scope.ownerId !== undefined && requestedOwnerId !== undefined) {
+      throw new BadRequestException('Owners must not supply ownerId');
     }
-    throw error;
+    const ownerId = scope.ownerId ?? requestedOwnerId;
+    if (ownerId === undefined) {
+      throw new BadRequestException(
+        'ownerId is required when registering a driver for an owner',
+      );
+    }
+    if (
+      scope.ownerId === undefined &&
+      !(await this.owners.existsBy({ id: ownerId }))
+    ) {
+      throw new NotFoundException('Owner not found');
     }
 
-    
- }
-    async findAll(query: QueryDriverDto) {
-        const { search, page = 1, limit = 10 } = query;
-
-        const where = search? [
-            { name: ILike(`%${search}%`) },
-            { phone: ILike(`%${search}%`) },]: {};
-
-        const [data, total] = await this.driverRepo.findAndCount({
-            where,
-            order: { createdAt: 'DESC' },
-            skip: (page - 1) * limit,
-            take: limit,
-        });
-
-            return {data,
-            meta: {total,page,limit,
-            totalPages: Math.ceil(total / limit),},
-        };
+    this.validateDateOfBirth(details.dateOfBirth);
+    try {
+      return await this.drivers.save(
+        this.drivers.create({ ...details, ownerId }),
+      );
+    } catch (error) {
+      if (error instanceof QueryFailedError) {
+        const { code } = error.driverError as { code?: string };
+        if (code === '23503') throw new NotFoundException('Owner not found');
+        if (code === '23505')
+          throw new ConflictException('Driver already exists');
+      }
+      throw error;
     }
-    async findOne(id:number):Promise< Driver>{
-        const driver = await this.driverRepo.findOne({
-          where: {id:id,},
-        });
-        if (driver){
-        return driver;
-        }
-        else{
-           
-            throw new NotFoundException('Driver not Found');
-        }
+  }
+
+  async findAll(query: QueryDriverDto, actor: DriverActor) {
+    const { search, page = 1, limit = 10 } = query;
+    const scope = await this.ownerScope(actor);
+    const where = search
+      ? [
+          { ...scope, name: ILike(`%${search}%`) },
+          { ...scope, phone: ILike(`%${search}%`) },
+        ]
+      : scope;
+
+    const [data, total] = await this.drivers.findAndCount({
+      where,
+      order: { createdAt: 'DESC', id: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async findOne(id: number, actor: DriverActor) {
+    const driver = await this.drivers.findOneBy({
+      id,
+      ...(await this.ownerScope(actor)),
+    });
+    if (!driver) throw new NotFoundException('Driver not found');
+    return driver;
+  }
+
+  async update(id: number, details: UpdateDriverDto, actor: DriverActor) {
+    const criteria = { id, ...(await this.ownerScope(actor)) };
+    if (Object.values(details).every((value) => value === undefined)) {
+      if (!(await this.drivers.existsBy(criteria))) {
+        throw new NotFoundException('Driver not found');
+      }
+    } else {
+      if (details.dateOfBirth !== undefined)
+        this.validateDateOfBirth(details.dateOfBirth);
+      const result = await this.drivers.update(criteria, details);
+      if (!result.affected) throw new NotFoundException('Driver not found');
     }
-    async remove(id:number):Promise <{message :string}>{
-        const driver = await this.findOne(id);
-        await this.driverRepo.remove(driver);
-        return {
-            message :'Driver deleted successfullly',
-        };
 
+    return 'Driver updated successfully';
+  }
+
+  async remove(id: number, actor: DriverActor) {
+    const criteria = { id, ...(await this.ownerScope(actor)) };
+    try {
+      const result = await this.drivers.delete(criteria);
+      if (!result.affected) throw new NotFoundException('Driver not found');
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23503'
+      ) {
+        throw new ConflictException('Driver is referenced by an application');
+      }
+      throw error;
     }
-    async update(id:number, driver : UpdateDriverDto){
-        const drvr = await this.driverRepo.findOne({where: { id:id }});
-       
-        if (!drvr) {
-            throw new NotFoundException('Driver not found');
-        }
 
-        if (driver.dateOfBirth) {
-            const date = new Date(driver.dateOfBirth);
+    return { message: 'Driver deleted successfully' };
+  }
 
-            if (isNaN(date.getTime()) || date.getTime() > Date.now()) {
-            throw new BadRequestException('Invalid date of birth');
-            }
-        }
+  private async ownerScope(actor: DriverActor): Promise<{ ownerId?: number }> {
+    if (actor.role !== UserRole.OWNER) return {};
 
-        const res = (await this.driverRepo.update(id,driver)).affected;
-        if (res != null && res > 0) {
-        return 'Driver updated successfully';}
-        else{
-            throw new NotFoundException('Driver not found');
-        }
+    const owner = await this.owners.findOneBy({ userId: actor.id });
+    if (!owner)
+      throw new ForbiddenException(
+        'No owner profile is linked to this account',
+      );
+    return { ownerId: owner.id };
+  }
+
+  private validateDateOfBirth(dateOfBirth: string): void {
+    const timestamp = Date.parse(dateOfBirth);
+    if (Number.isNaN(timestamp) || timestamp > Date.now()) {
+      throw new BadRequestException('Invalid date of birth');
     }
+  }
 }
-
-
-

@@ -6,13 +6,10 @@ import { Driver } from './entities/driver.entites.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { User } from '../users/entities/user.entity.js';
-import { Application } from '../application/entities/application.entity.js';
+import { Owner } from '../owners/owner.entity.js';
 
 @Module({
-  imports: [
-    AuthModule,
-    TypeOrmModule.forFeature([Driver,User,Application])
-  ],
+  imports: [AuthModule, TypeOrmModule.forFeature([Driver, User, Owner])],
   controllers: [DriverController],
   providers: [DriverService, JwtAuthGuard],
 })
