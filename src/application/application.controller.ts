@@ -1,5 +1,25 @@
-import {Controller,Get,Post,Put,Patch,Delete,Body,Param,Query,Req,ParseIntPipe,UseGuards,} from '@nestjs/common';
-import {ApiTags,ApiBearerAuth,ApiOperation,ApiResponse,ApiQuery,} from '@nestjs/swagger';
+﻿import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Patch,
+  Header,
+  Delete,
+  Body,
+  Param,
+  Query,
+  Req,
+  ParseIntPipe,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { ApplicationService } from './application.service.js';
 
 import { CreateApplicationDto } from './dtos/create-application.dto.js';
@@ -25,18 +45,18 @@ import { UserRole } from '../users/entities/user.entity.js';
   description: 'Missing or invalid token, or inactive account.',
 })
 @Controller('applications')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.OPERATOR, UserRole.OWNER)
 export class ApplicationController {
-  constructor(
-    private readonly applicationsService: ApplicationService,
-  ) {}
+  constructor(private readonly applicationsService: ApplicationService) {}
 
-  
   @Post()
+  @Header('Cache-Control', 'private, no-store')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
   @ApiOperation({
-  summary: 'Create an application',
-  description:
-    'Creates a pending application. The submitting user comes from the token.',
+    summary: 'Create an application',
+    description:
+      'Creates a pending application. The submitting user comes from the token.',
   })
   @ApiResponse({
     status: 201,
@@ -46,23 +66,16 @@ export class ApplicationController {
     status: 404,
     description: 'Driver, rickshaw or submitting user not found.',
   })
-  create(
-    @Body() dto: CreateApplicationDto,
-    @Req() req: AuthenticatedRequest,
-    
-  ) {
-    const submittedById = req.user.id
-
-    return this.applicationsService.create(
-      dto,submittedById,
-    );
+  create(@Body() dto: CreateApplicationDto, @Req() req: AuthenticatedRequest) {
+    return this.applicationsService.create(dto, req.user);
   }
 
   @Get()
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
-  summary: 'List applications',
-  description: 'Supports status filtering, driver search and pagination.',
-})
+    summary: 'List applications',
+    description: 'Supports status filtering, driver search and pagination.',
+  })
   @ApiQuery({
     name: 'status',
     required: false,
@@ -93,23 +106,32 @@ export class ApplicationController {
     status: 200,
     description: 'Returns applications and pagination metadata.',
   })
-  findAll(@Query() query: QueryApplicationDto) {
-    return this.applicationsService.findAll(query);
+  findAll(
+    @Query() query: QueryApplicationDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.applicationsService.findAll(query, req.user);
   }
 
   @Get(':id')
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: 'Get an application by ID' })
   @ApiResponse({ status: 200, description: 'Application found.' })
   @ApiResponse({ status: 404, description: 'Application not found.' })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.applicationsService.findOne(id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.applicationsService.findOne(id, req.user);
   }
 
   @Put(':id')
+  @Header('Cache-Control', 'private, no-store')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
   @Patch(':id')
   @ApiOperation({
-  summary: 'Update a pending application',
-})
+    summary: 'Update a pending application',
+  })
   @ApiResponse({
     status: 200,
     description: 'Application updated successfully.',
@@ -125,12 +147,13 @@ export class ApplicationController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateApplicationDto,
+    @Req() req: AuthenticatedRequest,
   ) {
-    return this.applicationsService.update(id, dto);
+    return this.applicationsService.update(id, dto, req.user);
   }
 
-
   @Delete(':id')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
   @ApiOperation({ summary: 'Cancel a pending application' })
   @ApiResponse({
     status: 200,
@@ -141,19 +164,20 @@ export class ApplicationController {
     status: 409,
     description: 'Only pending applications can be cancelled.',
   })
-
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.applicationsService.remove(id);
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.applicationsService.remove(id, req.user);
   }
   @Patch(':id/approve')
-  @UseGuards(RolesGuard)
+  @Header('Cache-Control', 'private, no-store')
   @Roles(UserRole.ADMIN)
-
   @ApiOperation({
-  summary: 'Approve an application',
-  description:
-    'ADMIN only. Application must be pending and have supporting documents.',
-})
+    summary: 'Approve an application',
+    description:
+      'ADMIN only. Application must be pending and have supporting documents.',
+  })
   @ApiResponse({ status: 200, description: 'Application approved.' })
   @ApiResponse({ status: 403, description: 'ADMIN role required.' })
   @ApiResponse({
@@ -164,23 +188,20 @@ export class ApplicationController {
     status: 409,
     description: 'Only pending applications can be approved.',
   })
-
   approve(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: AuthenticatedRequest,) 
-  {
-    const reviewedById = req.user.id
-    return this.applicationsService.approve(id,reviewedById,);
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.applicationsService.approve(id, req.user);
   }
 
   @Patch(':id/reject')
-  @UseGuards(RolesGuard)
+  @Header('Cache-Control', 'private, no-store')
   @Roles(UserRole.ADMIN)
-
   @ApiOperation({
-  summary: 'Reject an application',
-  description: 'ADMIN only. A rejection reason is required.',
-})
+    summary: 'Reject an application',
+    description: 'ADMIN only. A rejection reason is required.',
+  })
   @ApiResponse({ status: 200, description: 'Application rejected.' })
   @ApiResponse({ status: 403, description: 'ADMIN role required.' })
   @ApiResponse({
@@ -191,18 +212,11 @@ export class ApplicationController {
     status: 409,
     description: 'Only pending applications can be rejected.',
   })
-
   reject(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: RejectApplicationDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    const reviewedById = req.user.id;
-
-    return this.applicationsService.reject(
-      id,
-      reviewedById,
-      dto.rejectionReason,
-    );
+    return this.applicationsService.reject(id, req.user, dto.rejectionReason);
   }
 }

@@ -1,192 +1,96 @@
-import {
+﻿import {
+  Body,
   Controller,
-  Post,
   Get,
+  Header,
   Param,
   ParseIntPipe,
-  Body,
+  Post,
+  Req,
   UploadedFile,
-  UseInterceptors,
-  UseGuards,
   UseFilters,
-  BadRequestException,
+  UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-
-import {ApiBearerAuth,ApiBody,ApiConsumes,ApiOperation,ApiParam,ApiResponse,ApiTags,
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
 } from '@nestjs/swagger';
-
 import { FileInterceptor } from '@nestjs/platform-express';
-
-import { diskStorage } from 'multer';
-
-import { extname, join } from 'node:path';
-import { mkdirSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
-
-import { DocumentService } from './document.service.js';
-import { UploadDocumentDto } from './dtos/upload-document.dto.js';
-
+import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { UserRole } from '../users/entities/user.entity.js';
+import { DocumentService } from './document.service.js';
+import { DocumentUploadGuard } from './document-upload.guard.js';
+import { UploadDocumentDto } from './dtos/upload-document.dto.js';
 import { MulterExceptionFilter } from './multer-exception.filter.js';
 
-const MAX_FILE_SIZE = 2 * 1024 * 1024;
-
-const allowedTypes: Record<string, string[]> = {
-  'image/jpeg': ['.jpg', '.jpeg'],
-  'image/png': ['.png'],
-  'application/pdf': ['.pdf'],
-};
-  @ApiTags('Documents')
-  @ApiBearerAuth()
-  @ApiParam({
-    name: 'applicationId',
-    type: Number,
-    example: 1,
-    description: 'Numeric ID of the application',
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'Invalid application ID or request data.',
-  })
-  @ApiResponse({
-    status: 401,
-    description: 'Missing or invalid token, or inactive account.',
-  })
-
+@ApiTags('Documents')
+@ApiBearerAuth()
 @Controller('applications/:applicationId/documents')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.OPERATOR, UserRole.OWNER)
 export class DocumentController {
-  constructor(
-    private readonly documentsService: DocumentService,
-  ) {}
+  constructor(private readonly documents: DocumentService) {}
 
   @Post()
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  @UseGuards(DocumentUploadGuard)
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
-  summary: 'Upload a supporting document',
-  description:
-    'Upload a JPG, JPEG, PNG or PDF, up to 2 MB. The application must be pending.',
-})
-@ApiConsumes('multipart/form-data')
-@ApiBody({
-  required: true,
-  schema: {
-    type: 'object',
-    required: ['documentType', 'file'],
-    properties: {
-      documentType: {
-        type: 'string',
-        minLength: 2,
-        maxLength: 100,
-        example: 'IDENTITY_DOCUMENT',
-      },
-      file: {
-        type: 'string',
-        format: 'binary',
-        description: 'JPG, JPEG, PNG or PDF file, up to 2 MB',
+    summary: 'Upload a JPG, PNG or PDF (up to 2 MiB) to a pending application',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    required: true,
+    schema: {
+      type: 'object',
+      required: ['documentType', 'file'],
+      properties: {
+        documentType: { type: 'string', minLength: 2, maxLength: 100 },
+        file: { type: 'string', format: 'binary' },
       },
     },
-  },
-})
-@ApiResponse({
-  status: 201,
-  description: 'Document uploaded and its details saved.',
-})
-@ApiResponse({
-  status: 404,
-  description: 'Application not found.',
-})
-@ApiResponse({
-  status: 409,
-  description: 'Documents can only be uploaded to pending applications.',
-})
-@ApiResponse({
-  status: 413,
-  description: 'File size exceeds 2 MB.',
-})
-
+  })
   @UseFilters(MulterExceptionFilter)
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (_req, _file, callback) => {
-          const uploadDir = join(
-            process.cwd(),
-            'uploads',
-            'documents',
-          );
-
-          mkdirSync(uploadDir, { recursive: true });
-
-          callback(null, uploadDir);
-        },
-
-        filename: (_req, file, callback) => {
-          const extension = extname(file.originalname).toLowerCase();
-
-          callback(
-            null,
-            `${randomUUID()}${extension}`,
-          );
-        },
-      }),
-
-      limits: {
-        fileSize: MAX_FILE_SIZE,
-      },
-
-      fileFilter: (_req, file, callback) => {
-        const extension = extname(file.originalname).toLowerCase();
-
-        const validExtensions = allowedTypes[file.mimetype];
-
-        if (
-          !validExtensions ||
-          !validExtensions.includes(extension)
-        ) {
-          return callback(
-            new BadRequestException(
-              'Only JPG, JPEG, PNG and PDF files are allowed',
-            ),
-            false,
-          );
-        }
-
-        callback(null, true);
-      },
+      limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 1 },
     }),
   )
   upload(
     @Param('applicationId', ParseIntPipe) applicationId: number,
-
     @Body() dto: UploadDocumentDto,
-
     @UploadedFile() file: Express.Multer.File,
+    @Req() request: AuthenticatedRequest,
   ) {
-    if (!file) {
-      throw new BadRequestException('Please upload a valid file');
-    }
-
-    return this.documentsService.upload(
-      applicationId,
-      dto,
-      file,
-    );
+    return this.documents.upload(applicationId, dto, file, request.user);
   }
 
   @Get()
-  @ApiOperation({
-  summary: 'List documents for an application',
-})
-@ApiResponse({
-  status: 200,
-  description: 'Returns documents, newest first.',
-})
-@ApiResponse({
-  status: 404,
-  description: 'Application not found.',
-})
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'List documents for an application' })
   findAll(
-    @Param('applicationId', ParseIntPipe) applicationId: number,) {
-    return this.documentsService.findAll(applicationId);
+    @Param('applicationId', ParseIntPipe) applicationId: number,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.documents.findAll(applicationId, request.user);
+  }
+
+  @Get(':documentId/download')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @ApiOperation({ summary: 'Download a private supporting document' })
+  download(
+    @Param('applicationId', ParseIntPipe) applicationId: number,
+    @Param('documentId', ParseIntPipe) id: number,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.documents.download(applicationId, id, request.user);
   }
 }

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+﻿import { Module } from '@nestjs/common';
 import { ApplicationService } from './application.service.js';
 import { ApplicationController } from './application.controller.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -11,11 +11,11 @@ import { Document } from '../document/entities/document.entity.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Application,Driver,Rickshaw,User,Document,]),
+    TypeOrmModule.forFeature([Application, Driver, Rickshaw, User, Document]),
     AuthModule,
-
   ],
   controllers: [ApplicationController],
   providers: [ApplicationService],
+  exports: [ApplicationService],
 })
 export class ApplicationModule {}

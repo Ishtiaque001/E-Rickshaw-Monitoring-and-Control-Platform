@@ -1,75 +1,63 @@
-import {
-  Injectable,
-  NotFoundException,
+﻿import {
   BadRequestException,
   ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
-import { Application } from './entities/application.entity.js';
+import { DataSource, EntityManager } from 'typeorm';
+import { unlink } from 'node:fs/promises';
+import type { AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { Document } from '../document/entities/document.entity.js';
-import { ApplicationStatus } from './enums/application-status.enum.js';
-import { CreateApplicationDto } from './dtos/create-application.dto.js';
-import { UpdateApplicationDto } from './dtos/update-application.dto.js';
-import { QueryApplicationDto } from './dtos/query-application.dto.js';
+import { resolveDocumentPath } from '../document/document-storage.js';
 import { Driver } from '../driver/entities/driver.entites.js';
-import { User } from '../users/entities/user.entity.js';
 import { Rickshaw } from '../rickshaws/rickshaw.entity.js';
+import { User, UserRole } from '../users/entities/user.entity.js';
+import { Application } from './entities/application.entity.js';
+import { ApplicationStatus } from './enums/application-status.enum.js';
+import type { CreateApplicationDto } from './dtos/create-application.dto.js';
+import type { UpdateApplicationDto } from './dtos/update-application.dto.js';
+import type { QueryApplicationDto } from './dtos/query-application.dto.js';
+
+type ApplicationActor = Pick<AuthenticatedRequest['user'], 'id' | 'role'>;
 
 @Injectable()
 export class ApplicationService {
-  constructor(
-    @InjectRepository(Application) private readonly applicationRepository: Repository<Application>,
-    @InjectRepository(Driver) private readonly driverRepository: Repository<Driver>,
-    @InjectRepository(Rickshaw) private readonly rickshawRepository: Repository<Rickshaw>,
-    @InjectRepository(User) private readonly usersRepository: Repository<User>,
-    @InjectRepository(Document) private readonly documentRepository: Repository<Document>,
-    private readonly dataSource: DataSource,
-  ) {}
+  private readonly logger = new Logger(ApplicationService.name);
 
-  // CREATE APPLICATION
-  async create(dto: CreateApplicationDto, submittedById: string) {
-    const driver = await this.driverRepository.findOne({ where: { id: dto.driverId } });
-    if (!driver) {throw new NotFoundException('Driver not found');}
+  constructor(private readonly dataSource: DataSource) {}
 
-    const rickshaw = await this.rickshawRepository.findOne({ where: { id: dto.rickshawId } });
-    if (!rickshaw) {throw new NotFoundException('Rickshaw not found');}
-
-    const submitter = await this.usersRepository.findOne({ where: { id: submittedById } });
-    if (!submitter) {throw new NotFoundException('Submitting user not found');}
-
-    const application = this.applicationRepository.create({
-      driver,
-      rickshaw,
-      submittedBy: submitter,
-      status: ApplicationStatus.PENDING,
-      rejectionReason: null,
+  async create(dto: CreateApplicationDto, actor: ApplicationActor) {
+    return this.dataSource.transaction(async (manager) => {
+      const { driver, rickshaw } = await this.findPair(dto, actor, manager);
+      const applications = manager.getRepository(Application);
+      const saved = await applications.save(
+        applications.create({
+          driver,
+          rickshaw,
+          submittedBy: { id: actor.id },
+          status: ApplicationStatus.PENDING,
+          rejectionReason: null,
+        }),
+      );
+      return this.findOne(saved.id, actor, manager);
     });
-
-    const saved = await this.applicationRepository.save(application);
-    return this.findOne(saved.id);
   }
 
-  // GET ALL APPLICATIONS
-  async findAll(query: QueryApplicationDto) {
+  async findAll(query: QueryApplicationDto, actor: ApplicationActor) {
     const { status, search, page = 1, limit = 10 } = query;
-
-    const qb = this.applicationRepository
-      .createQueryBuilder('application')
-      .leftJoinAndSelect('application.driver', 'driver')
-      .leftJoinAndSelect('application.rickshaw', 'rickshaw');
-
+    const qb = this.visibleApplications(actor, this.dataSource.manager);
     if (status) qb.andWhere('application.status = :status', { status });
 
     if (search) {
-      qb.andWhere(
-        '(driver.name ILIKE :search OR driver.phone ILIKE :search)',
-        { search: `%${search}%` },
-      );
+      qb.andWhere('(driver.name ILIKE :search OR driver.phone ILIKE :search)', {
+        search: `%${search}%`,
+      });
     }
 
     const [data, total] = await qb
       .orderBy('application.submittedAt', 'DESC')
+      .addOrderBy('application.id', 'DESC')
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
@@ -80,125 +68,188 @@ export class ApplicationService {
     };
   }
 
-  // GET ONE APPLICATION
-  async findOne(id: number) {
-    const application = await this.applicationRepository.findOne({
-      where: { id },
-      relations: { driver: true, rickshaw: true },
-    });
-
+  async findOne(
+    id: number,
+    actor: ApplicationActor,
+    manager = this.dataSource.manager,
+  ) {
+    const application = await this.visibleApplications(actor, manager)
+      .andWhere('application.id = :id', { id })
+      .getOne();
     if (!application) throw new NotFoundException('Application not found');
     return application;
   }
 
-  // UPDATE APPLICATION
-  async update(id: number, dto: UpdateApplicationDto) {
-    const application = await this.applicationRepository.findOne({
-      where: { id },
-      relations: { driver: true, rickshaw: true },
-    });
+  private visibleApplications(actor: ApplicationActor, manager: EntityManager) {
+    const qb = manager
+      .getRepository(Application)
+      .createQueryBuilder('application')
+      .innerJoinAndSelect('application.driver', 'driver')
+      .innerJoinAndSelect('application.rickshaw', 'rickshaw');
 
-    if (!application) throw new NotFoundException('Application not found');
-    if (application.status !== ApplicationStatus.PENDING) {
-      throw new ConflictException('Only pending applications can be edited');
+    if (actor.role === UserRole.OWNER) {
+      qb.innerJoin('rickshaw.owner', 'owner')
+        .andWhere('owner.userId = :userId', { userId: actor.id })
+        .andWhere('driver.ownerId = rickshaw.ownerId');
     }
 
-    if (dto.driverId !== undefined) {
-      const driver = await this.driverRepository.findOne({ where: { id: dto.driverId } });
-      if (!driver) throw new NotFoundException('Driver not found');
-      application.driver = driver;
-    }
-
-    if (dto.rickshawId !== undefined) {
-      const rickshaw = await this.rickshawRepository.findOne({ where: { id: dto.rickshawId } });
-      if (!rickshaw) throw new NotFoundException('Rickshaw not found');
-      application.rickshaw = rickshaw;
-    }
-
-    const saved = await this.applicationRepository.save(application);
-    return this.findOne(saved.id);
+    return qb;
   }
 
-  // DELETE / CANCEL PENDING APPLICATION
-  async remove(id: number) {
-    const application = await this.applicationRepository.findOne({ where: { id } });
+  private async findPair(
+    dto: CreateApplicationDto,
+    actor: ApplicationActor,
+    manager: EntityManager,
+  ) {
+    const lock = { mode: 'pessimistic_read' } as const;
+    const driver = await manager
+      .getRepository(Driver)
+      .findOne({ where: { id: dto.driverId }, lock });
+    if (!driver) throw new NotFoundException('Driver not found');
 
-    if (!application) throw new NotFoundException('Application not found');
-    if (application.status !== ApplicationStatus.PENDING) {
-      throw new ConflictException('Only pending applications can be cancelled');
+    const rickshaw = await manager.getRepository(Rickshaw).findOne({
+      where: { id: dto.rickshawId },
+      lock,
+    });
+    if (!rickshaw) throw new NotFoundException('Rickshaw not found');
+
+    if (actor.role === UserRole.OWNER) {
+      const permitted = await manager.getRepository(Rickshaw).existsBy({
+        id: rickshaw.id,
+        owner: { userId: actor.id },
+      });
+      if (!permitted || driver.ownerId !== rickshaw.ownerId) {
+        throw new NotFoundException(
+          'Driver or rickshaw not found for this owner',
+        );
+      }
+    } else if (driver.ownerId !== rickshaw.ownerId) {
+      throw new BadRequestException(
+        'Driver and rickshaw must belong to the same owner',
+      );
     }
 
-    await this.applicationRepository.remove(application);
+    return { driver, rickshaw };
+  }
+
+  async lockPending(
+    id: number,
+    actor: ApplicationActor,
+    manager: EntityManager,
+  ) {
+    const row = await manager.getRepository(Application).findOne({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!row) throw new NotFoundException('Application not found');
+
+    const application = await this.findOne(id, actor, manager);
+    if (application.status !== ApplicationStatus.PENDING) {
+      throw new ConflictException('Only pending applications can be changed');
+    }
+    return application;
+  }
+
+  async update(id: number, dto: UpdateApplicationDto, actor: ApplicationActor) {
+    return this.dataSource.transaction(async (manager) => {
+      const application = await this.lockPending(id, actor, manager);
+      const { driver, rickshaw } = await this.findPair(
+        {
+          driverId: dto.driverId ?? application.driver.id,
+          rickshawId: dto.rickshawId ?? application.rickshaw.id,
+        },
+        actor,
+        manager,
+      );
+
+      if (
+        driver.id !== application.driver.id ||
+        rickshaw.id !== application.rickshaw.id
+      ) {
+        application.driver = driver;
+        application.rickshaw = rickshaw;
+        await manager.getRepository(Application).save(application);
+      }
+      return this.findOne(id, actor, manager);
+    });
+  }
+
+  async remove(id: number, actor: ApplicationActor) {
+    const documents = await this.dataSource.transaction(async (manager) => {
+      await this.lockPending(id, actor, manager);
+      const files = await manager
+        .getRepository(Document)
+        .findBy({ application: { id } });
+      await manager.getRepository(Application).delete(id);
+      return files;
+    });
+
+    await Promise.all(
+      documents.map(async (document) => {
+        try {
+          await unlink(resolveDocumentPath(document.filePath));
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+            this.logger.warn(
+              `Could not remove file for document ${document.id}`,
+            );
+          }
+        }
+      }),
+    );
     return { message: 'Application cancelled successfully' };
   }
 
-  // ADMIN APPROVAL
-  async approve(id: number, reviewedById: string) {
-    await this.dataSource.transaction(async (manager) => {
-      const appRepo = manager.getRepository(Application);
-      const userRepo = manager.getRepository(User);
-      const docRepo = manager.getRepository(Document);
-
-      const application = await appRepo.findOne({
-        where: { id },
-        relations: { driver: true, rickshaw: true },
-        lock: { mode: 'pessimistic_write' },
-      });
-
-      if (!application) throw new NotFoundException('Application not found');
-      if (application.status !== ApplicationStatus.PENDING) {
-        throw new ConflictException('Only pending applications can be approved');
-      }
-
-      const reviewer = await userRepo.findOne({ where: { id: reviewedById } });
-      if (!reviewer) throw new NotFoundException('Admin user not found');
-
-      if (!application.driver || !application.rickshaw) {
-        throw new BadRequestException('Application is missing its driver or rickshaw');
-      }
-
-      const documentCount = await docRepo.count({ where: { application: { id } } });
-      if (documentCount < 1) {
-        throw new BadRequestException('Upload at least one supporting document before approval');
-      }
-
-      application.status = ApplicationStatus.APPROVED;
-      application.reviewedBy = reviewer;
-      application.rejectionReason = null;
-
-      await appRepo.save(application);
-    });
-
-    return this.findOne(id);
+  async approve(id: number, actor: ApplicationActor) {
+    return this.review(id, actor, ApplicationStatus.APPROVED, null);
   }
 
-  // ADMIN REJECTION
-  async reject(id: number, reviewedById: string, rejectionReason: string) {
-    await this.dataSource.transaction(async (manager) => {
-      const appRepo = manager.getRepository(Application);
-      const userRepo = manager.getRepository(User);
+  async reject(id: number, actor: ApplicationActor, rejectionReason: string) {
+    const reason = rejectionReason.trim();
+    if (reason.length < 5) {
+      throw new BadRequestException(
+        'Rejection reason must contain at least 5 characters',
+      );
+    }
+    return this.review(id, actor, ApplicationStatus.REJECTED, reason);
+  }
 
-      const application = await appRepo.findOne({
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-      });
-
-      if (!application) throw new NotFoundException('Application not found');
-      if (application.status !== ApplicationStatus.PENDING) {
-        throw new ConflictException('Only pending applications can be rejected');
+  private async review(
+    id: number,
+    actor: ApplicationActor,
+    status: ApplicationStatus.APPROVED | ApplicationStatus.REJECTED,
+    reason: string | null,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const application = await this.lockPending(id, actor, manager);
+      if (status === ApplicationStatus.APPROVED) {
+        await this.findPair(
+          {
+            driverId: application.driver.id,
+            rickshawId: application.rickshaw.id,
+          },
+          actor,
+          manager,
+        );
+        if (
+          !(await manager
+            .getRepository(Document)
+            .existsBy({ application: { id } }))
+        ) {
+          throw new BadRequestException(
+            'Upload at least one supporting document before approval',
+          );
+        }
       }
-
-      const reviewer = await userRepo.findOne({ where: { id: reviewedById } });
+      const reviewer = await manager
+        .getRepository(User)
+        .findOneBy({ id: actor.id });
       if (!reviewer) throw new NotFoundException('Admin user not found');
-
-      application.status = ApplicationStatus.REJECTED;
+      application.status = status;
       application.reviewedBy = reviewer;
-      application.rejectionReason = rejectionReason;
-
-      await appRepo.save(application);
+      application.rejectionReason = reason;
+      await manager.getRepository(Application).save(application);
+      return this.findOne(id, actor, manager);
     });
-
-    return this.findOne(id);
   }
 }
-
