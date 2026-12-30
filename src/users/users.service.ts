@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { QueryFailedError, Repository, IsNull } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
@@ -22,7 +22,10 @@ type AuditActor = {
   role: UserRole;
 };
 
-export type PublicUser = Omit<User,'passwordHash' | 'sessionVersion'>;
+export type PublicUser = Omit<
+  User,
+  'passwordHash' | 'sessionVersion' | 'archivedAt'
+>;
 @Injectable()
 export class UsersService {
   constructor(
@@ -30,14 +33,55 @@ export class UsersService {
     private readonly userRepo: Repository<User>,
     private readonly auditLogsService: AuditLogsService,
   ) {}
+  async remove(id: string, actor: AuditActor) {
+    return this.userRepo.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(User);
+
+      const user = await repository.findOne({
+        where: { id, archivedAt: IsNull() },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!user) {
+        throw new NotFoundException('User not found');
+      }
+
+      if (
+        id === actor.id ||
+        user.role === UserRole.ADMIN ||
+        user.role === UserRole.OWNER
+      ) {
+        throw new ForbiddenException('This account cannot be deleted');
+      }
+
+      if (user.isActive) {
+        throw new ConflictException(
+          'Deactivate the account before deleting it',
+        );
+      }
+
+      await repository.update(id, {
+        archivedAt: new Date(),
+        isActive: false,
+      });
+
+      await this.auditLogsService.record(
+        {
+          actorId: actor.id,
+          actorRole: actor.role,
+          action: AuditAction.USER_ARCHIVED,
+          targetType: 'users',
+          targetId: id,
+        },
+        manager,
+      );
+
+      return { message: 'Account deleted successfully' };
+    });
+  }
 
   async create(dto: CreateUserDto, actor: AuditActor): Promise<PublicUser> {
-    if 
-    (
-          dto.role !== UserRole.OPERATOR &&
-          dto.role !== UserRole.VERIFIER
-    ) 
-    {
+    if (dto.role !== UserRole.OPERATOR && dto.role !== UserRole.VERIFIER) {
       throw new BadRequestException(
         'Only operator and verifier accounts can be created here',
       );
@@ -79,6 +123,7 @@ export class UsersService {
 
   async findAll(): Promise<PublicUser[]> {
     const users = await this.userRepo.find({
+      where: { archivedAt: IsNull() },
       order: {
         createdAt: 'DESC',
         id: 'DESC',
@@ -109,9 +154,7 @@ export class UsersService {
     }
 
     if (Object.keys(changes).length === 0) {
-      throw new BadRequestException(
-        'Provide at least one field to update',
-      );
+      throw new BadRequestException('Provide at least one field to update');
     }
 
     const user = await this.getUserOrFail(id);
@@ -122,12 +165,7 @@ export class UsersService {
       );
     }
 
-    return this.updateWithAudit(
-      id,
-      changes,
-      AuditAction.USER_UPDATED,
-      actor,
-    );
+    return this.updateWithAudit(id, changes, AuditAction.USER_UPDATED, actor);
   }
   async activate(id: string, actor: AuditActor): Promise<PublicUser> {
     return this.updateWithAudit(
@@ -138,16 +176,11 @@ export class UsersService {
     );
   }
 
-  async deactivate(
-    id: string,
-    actor: AuditActor,
-  ): Promise<PublicUser> {
+  async deactivate(id: string, actor: AuditActor): Promise<PublicUser> {
     const user = await this.getUserOrFail(id);
 
     if (id === actor.id) {
-      throw new ForbiddenException(
-        'You cannot deactivate your own account',
-      );
+      throw new ForbiddenException('You cannot deactivate your own account');
     }
 
     if (user.role === UserRole.ADMIN) {
@@ -173,12 +206,27 @@ export class UsersService {
       return await this.userRepo.manager.transaction(async (manager) => {
         const repository = manager.getRepository(User);
 
-        const result = await repository.update(id, changes);
-        if (action === AuditAction.USER_DEACTIVATED) {
-        await repository.increment( { id },'sessionVersion',1,);
+        const result = await repository.update(
+          { id, archivedAt: IsNull() },
+          changes,
+        );
+
+        if (!result.affected) {
+          throw new NotFoundException('User not found');
         }
 
-        const user = await repository.findOneBy({ id });
+        if (action === AuditAction.USER_DEACTIVATED) {
+          await repository.increment(
+            { id, archivedAt: IsNull() },
+            'sessionVersion',
+            1,
+          );
+        }
+
+        const user = await repository.findOneBy({
+          id,
+          archivedAt: IsNull(),
+        });
 
         if (!user) {
           throw new NotFoundException('User not found');
@@ -201,9 +249,8 @@ export class UsersService {
       this.handleDatabaseError(error);
     }
   }
-
   private async getUserOrFail(id: string): Promise<User> {
-    const user = await this.userRepo.findOneBy({ id });
+    const user = await this.userRepo.findOneBy({ id, archivedAt: IsNull() });
 
     if (!user) {
       throw new NotFoundException('User not found');
