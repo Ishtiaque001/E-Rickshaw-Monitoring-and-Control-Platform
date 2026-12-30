@@ -1,5 +1,6 @@
 import { Type } from "class-transformer";
 import { ApiProperty } from '@nestjs/swagger';
+import { Matches } from "class-validator";
 import { IsString,
         IsNotEmpty,
         IsDateString,
@@ -26,7 +27,7 @@ export class CreateDriverDto{
     @IsNotEmpty()
     @IsString()
     @MaxLength(14)
-    phone:string;
+
     @ApiProperty({
         example: '1998-05-20',
         format: 'date',
@@ -42,5 +43,17 @@ export class CreateDriverDto{
     @IsNotEmpty()
     @MaxLength(105)
     address: string;
-}
 
+
+    @ApiProperty({
+  example: '01712345678',
+  minLength: 11,
+  maxLength: 11,
+})
+@IsString()
+@Matches(/^[0-9]{11}$/, {
+  message: 'Phone number must contain exactly 11 digits',
+})
+phone: string;
+
+}
