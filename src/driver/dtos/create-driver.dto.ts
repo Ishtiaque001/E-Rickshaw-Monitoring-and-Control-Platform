@@ -51,8 +51,8 @@ export class CreateDriverDto{
   maxLength: 11,
 })
 @IsString()
-@Matches(/^[0-9]{11}$/, {
-  message: 'Phone number must contain exactly 11 digits',
+@Matches(/^01[3-9][0-9]{8}$/, {
+  message: 'Enter a valid 11-digit Bangladeshi mobile number',
 })
 phone: string;
 

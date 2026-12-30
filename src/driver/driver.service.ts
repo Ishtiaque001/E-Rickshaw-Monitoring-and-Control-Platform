@@ -1,4 +1,4 @@
-﻿import {
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -139,9 +139,33 @@ export class DriverService {
   }
 
   private validateDateOfBirth(dateOfBirth: string): void {
-    const timestamp = Date.parse(dateOfBirth);
-    if (Number.isNaN(timestamp) || timestamp > Date.now()) {
+    const birthDate = dateOfBirth.slice(0, 10);
+    const parsed = new Date(`${birthDate}T00:00:00Z`);
+
+    if (
+      Number.isNaN(parsed.getTime()) ||
+      parsed.toISOString().slice(0, 10) !== birthDate
+    ) {
       throw new BadRequestException('Invalid date of birth');
+    }
+
+    const [day, month, year] = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Dhaka',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    })
+      .format(new Date())
+      .split('/')
+      .map(Number);
+
+    const [birthYear, birthMonth, birthDay] = birthDate.split('-').map(Number);
+    const birthdayPassed =
+      month > birthMonth || (month === birthMonth && day >= birthDay);
+    const age = year - birthYear - (birthdayPassed ? 0 : 1);
+
+    if (age < 18) {
+      throw new BadRequestException('Driver must be at least 18 years old');
     }
   }
 }
